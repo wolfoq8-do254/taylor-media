@@ -1,0 +1,24 @@
+EgypTalk-ASR-v2, CTC branch, ONNX int8 (for Ishara's Arabic speech to text)
+
+Files: egyptalk-asr-v2-ctc.int8.onnx, egyptalk-asr-v2-tokens.txt
+
+These files are a modified version of "EgypTalk-ASR-v2" by NAMAA-Space,
+https://huggingface.co/NAMAA-Space/EgypTalk-ASR-v2
+(revision d23895cf2512efc62b5a34eafa8672b26c530953),
+licensed under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+EgypTalk-ASR-v2 is fine-tuned from "stt_ar_fastconformer_hybrid_large_pcd_v1.0"
+by NVIDIA, https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0,
+licensed under CC BY 4.0.
+
+Changes made: the model's CTC branch was exported to ONNX (opset 17) and
+quantized to int8 (onnxruntime quantize_dynamic, QUInt8 weights); metadata
+for sherpa-onnx was added and tokens.txt was written from the model's
+vocabulary. The model was not retrained. Rebuild with egyptalk_export.py.
+
+This modified version is distributed under CC BY 4.0 as well. It is not
+endorsed by NAMAA-Space or NVIDIA. It is provided as is, without warranties
+of any kind; see the licence.
+
+Taylor Media: MatMul weights further quantized to 4 bits; still CC BY 4.0. Not endorsed by NAMAA-Space or NVIDIA.
