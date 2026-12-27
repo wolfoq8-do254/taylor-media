@@ -1,0 +1,1 @@
+window.NOWEB = 1;

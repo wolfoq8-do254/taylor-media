@@ -1,0 +1,2 @@
+// خارج ويندوز: يبني ملف الإزالة بقارئ electron-builder نفسه بدل Wine
+const fs = require('fs'), p = require.resolve('app-builder-lib/out/targets/nsis/NsisTarget.js'); let s = fs.readFileSync(p, 'utf8'); const a = 'if ((0, macosVersion_1.isMacOsCatalina)()) {'; if (process.platform !== 'win32' && s.includes(a)) { fs.writeFileSync(p, s.replace(a, 'if (process.platform !== "win32") {')); console.log('patched'); }

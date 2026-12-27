@@ -1,0 +1,10 @@
+Taylor Media uses these components:
+- Electron (MIT) and Chromium (see LICENSES.chromium.html)
+- electron-updater (MIT)
+- Mediabunny and @mediabunny/aac-encoder (MPL-2.0), source: https://github.com/Vanilagy/mediabunny ; AAC encoder built from FFmpeg (LGPL-2.1+)
+- ONNX Runtime Web (MIT)
+- MediaPipe Tasks Vision and selfie segmentation model (Apache-2.0)
+- Whisper small by OpenAI (MIT), converted and quantized
+- EgypTalk-ASR-v2 by NAMAA-Space, based on NVIDIA FastConformer (CC BY 4.0), converted and quantized. See app/asr/NOTICE.txt
+- Arabic word list derived from wordfreq (CC BY-SA 4.0 data)
+- Fonts: SIL Open Font License 1.1, see app/fonts/*/LICENSE

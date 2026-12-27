@@ -1,0 +1,75 @@
+{
+  "name": "taylor-media",
+  "productName": "Taylor Media",
+  "version": "1.0.0",
+  "description": "برنامج مونتاج فيديو عربي",
+  "author": "Taylor Media",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.taylormedia.editor",
+    "productName": "Taylor Media",
+    "copyright": "Taylor Media",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "THIRD-PARTY.txt"
+    ],
+    "compression": "normal",
+    "electronLanguages": [
+      "ar",
+      "en-US",
+      "fr",
+      "hi",
+      "ur"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Taylor Media",
+      "artifactName": "Taylor-Media-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "ar_SA",
+        "en_US",
+        "fr_FR"
+      ],
+      "displayLanguageSelector": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "wolfoq8-do254",
+        "repo": "taylor-media",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
