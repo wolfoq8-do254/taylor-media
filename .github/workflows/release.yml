@@ -1,0 +1,40 @@
+# أي تعديل يترفع هنا: يتبني على ويندوز، يتثبت ويتجرب، ولو سليم ينزل إصدار جديد ويوصل لكل المستخدمين
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VER: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm version $env:VER --no-git-tag-version --allow-same-version
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: install and test
+        run: |
+          $p = Start-Process "dist\Taylor-Media-Setup-$env:VER.exe" -ArgumentList '/S','/currentuser' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'installer hung' }
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Taylor Media.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'app not installed' }
+          Write-Host $exe.FullName
+          node build/smoke.js $exe.FullName $env:VER
+          if ($LASTEXITCODE -ne 0) { throw 'smoke test failed' }
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$env:VER" "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup-$env:VER.exe.blockmap" "dist/latest.yml" --title "Taylor Media $env:VER" --notes "Taylor Media $env:VER" --latest
+          if ($LASTEXITCODE -ne 0) { throw 'release failed' }
