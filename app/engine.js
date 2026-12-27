@@ -496,7 +496,7 @@ class Frames {
   get = (c, t, i) => { const m = media.get(Player.mid(c, i)); if (m?.type === 'image') return { src: m.img, w: m.w, h: m.h }; const f = this.now.get(Player.key(c, i)); return f?.src ? f : null; };
   close() { for (const s of this.m.values()) s.it?.return(); this.m.clear(); }
 }
-async function loadFonts() { const s = new Set(['800 40px "Cairo"']); for (const c of P.clips) if (c.kind === 'text') s.add(`${c.w} 40px "${c.font}"`); else if (c.kind === 'mg') for (const w of [500, 600, 700, 800, 900]) s.add(`${w} 40px "${c.font}"`); await Promise.all([...s].map(f => document.fonts.load(f, 'أبجد Abc 123').catch(() => { }))); }
+async function loadFonts(l = P.clips) { const s = new Set(['800 40px "Cairo"']); for (const c of l) if (c.kind === 'text') s.add(`${c.w} 40px "${c.font}"`); else if (c.kind === 'mg') for (const w of [500, 600, 700, 800, 900]) s.add(`${w} 40px "${c.font}"`); await Promise.all([...s].map(f => document.fonts.load(f, 'أبجد Abc 123').catch(() => { }))); }
 /* صوت AAC لازم لانستقرام: لو الجهاز ما بيكتبوش نحمل مشفر احتياطي */
 let aacP = null; function needAac() { return aacP ??= (async () => { const o = { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 }; if (await MB.canEncodeAudio('aac', o).catch(() => false)) return; await new Promise((ok, no) => { const e = document.createElement('script'); e.src = window.NOWEB ? 'lib/aac.min.js' : 'https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.35.1/dist/bundles/mediabunny-aac-encoder.min.js'; e.onload = ok; e.onerror = no; document.head.append(e); }); MediabunnyAacEncoder.registerAacEncoder(); })().catch(e => { console.warn('aac', e); aacP = null; }); }
 async function exportVideo({ w, h, fps, mbps, onp, stop, mb }) {
