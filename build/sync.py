@@ -1,7 +1,7 @@
 """ينسخ البرنامج من مجلد studio لمجلد app، بنسخة تشتغل من غير نت"""
 import re,os,shutil,sys
 S=sys.argv[1];D=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'app');shutil.rmtree(D,ignore_errors=True);os.makedirs(D)
-for f in 'engine.js motion.js mgx.js music.js tools.js styles.js ui.js kf.js lang.js speech.js pro.js'.split(): shutil.copy(f'{S}/{f}',D)
+for f in 'engine.js motion.js mgx.js music.js tools.js styles.js ui.js kf.js lang.js speech.js pro.js shell.js news.json'.split(): shutil.copy(f'{S}/{f}',D)
 for f in ('asr','cut','lang','music','lib'): shutil.copytree(f'{S}/{f}',f'{D}/{f}')
 css=open(f'{S}/fonts.css').read();out=[]
 for p in re.findall(r'@import "([^"]+)"',css):

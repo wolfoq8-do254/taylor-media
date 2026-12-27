@@ -34,12 +34,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'smoke test failed' }
           node build/mouse.js $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw 'mouse test failed' }
+          node build/close.js $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'close test failed' }
       - name: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           Copy-Item "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup.exe"
-          gh release create "v$env:VER" "dist/Taylor-Media-Setup.exe" "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup-$env:VER.exe.blockmap" "dist/latest.yml" --title "Taylor Media $env:VER" --notes "Taylor Media $env:VER" --latest
+          node -e "const n=require('./app/news.json')[0];require('fs').writeFileSync('notes.md',n.t+'\n\n'+n.l.map(x=>'- '+x).join('\n')+'\n')"
+          gh release create "v$env:VER" "dist/Taylor-Media-Setup.exe" "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup-$env:VER.exe.blockmap" "dist/latest.yml" --title "Taylor Media $env:VER" --notes-file notes.md --latest
           if ($LASTEXITCODE -ne 0) { throw 'release failed' }
   update:
     needs: build
