@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      VER: 1.0.${{ github.run_number }}
+      VER: 1.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,7 +44,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      VER: 1.0.${{ github.run_number }}
+      VER: 1.1.${{ github.run_number }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

@@ -2,7 +2,7 @@
 /* مكتبة الموشن: انتقالات، مؤثرات فوق الفيديو، قوالب موشن جرافيك، فلاتر، خطوط */
 const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, bell = p => Math.sin(clamp(p, 0, 1) * Math.PI);
-const EZ = { ease, lin: p => p, out: outE, inn: p => p * p * p, back, bounce: p => { const n = 7.5625, d = 2.75; return p < 1 / d ? n * p * p : p < 2 / d ? n * (p -= 1.5 / d) * p + .75 : p < 2.5 / d ? n * (p -= 2.25 / d) * p + .9375 : n * (p -= 2.625 / d) * p + .984375; }, elastic: p => p <= 0 ? 0 : p >= 1 ? 1 : Math.pow(2, -10 * p) * Math.sin((p * 10 - .75) * TAU / 3) + 1 };
+const EZ = { film, spring: popS, soft: softS, snap: bez(.08, .92, .16, 1), ant: bez(.42, -.38, .2, 1.02), ease, lin: p => p, out: outE, inn: p => p * p * p, back, bounce: p => { const n = 7.5625, d = 2.75; return p < 1 / d ? n * p * p : p < 2 / d ? n * (p -= 1.5 / d) * p + .75 : p < 2.5 / d ? n * (p -= 2.25 / d) * p + .9375 : n * (p -= 2.625 / d) * p + .984375; }, elastic: p => p <= 0 ? 0 : p >= 1 ? 1 : Math.pow(2, -10 * p) * Math.sin((p * 10 - .75) * TAU / 3) + 1 };
 const EZN = { ease: 'ناعم', lin: 'ثابت السرعة', out: 'سريع ثم هادي', inn: 'هادي ثم سريع', back: 'يتخطى ويرجع', bounce: 'ارتداد', elastic: 'مطاطي' };
 
 /* ---------- انتقالات ---------- */
@@ -10,11 +10,11 @@ const TRANS = { none: 'بدون', fade: 'تلاشي', dip: 'عبر الأسود'
 const poly = (g, pts) => { pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
 const starPts = (cx, cy, R, r, n, a = -Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => { const q = i % 2 ? r : R, t = a + i * Math.PI / n; return [cx + Math.cos(t) * q, cy + Math.sin(t) * q]; });
 transMod = function (m, type, p, inc, W, H) {
-  const q = ease(p), d = inc ? 1 - q : -q, D = Math.hypot(W, H), half = inc ? p >= .5 : p < .5, h = inc ? (p - .5) * 2 : 1 - p * 2, clip = f => { if (inc) m.clip = f; };
+  const q = film(p), d = inc ? 1 - q : -q, D = Math.hypot(W, H), half = inc ? p >= .5 : p < .5, h = inc ? (p - .5) * 2 : 1 - p * 2, clip = f => { if (inc) m.clip = f; };
   switch (type) {
     case 'fade': if (inc) m.a *= p; break; case 'slideL': m.dx += d * W; break; case 'slideR': m.dx -= d * W; break; case 'slideU': m.dy += d * H; break; case 'slideD': m.dy -= d * H; break;
     case 'cover': if (inc) m.dx += (1 - outE(p)) * W; else m.dx -= q * W * .25; break; case 'drop': if (inc) m.dy -= (1 - EZ.bounce(p)) * H; break;
-    case 'whip': m.dx += d * W; m.bl += bell(p) * W * .035; break; case 'whipU': m.dy += d * H; m.bl += bell(p) * W * .035; break;
+    case 'whip': m.dx += d * W; m.bl += bell(p) * W * .006; break; case 'whipU': m.dy += d * H; m.bl += bell(p) * W * .006; break;
     case 'zoom': if (inc) { m.s *= .55 + .45 * q; m.a *= clamp(p * 2 - .5, 0, 1); } else m.s *= 1 + q * 1.4; m.bl += bell(p) * W * .012; break; case 'zoomO': if (inc) { m.s *= 1.9 - .9 * q; m.a *= clamp(p * 2 - .4, 0, 1); } else m.s *= 1 - q * .5; m.bl += bell(p) * W * .012; break;
     case 'punch': if (!half) m.a = 0; else m.s *= inc ? 1 + Math.pow(1 - h, 3) * 1.6 : 1 + Math.pow(1 - h, 3) * 1.6; m.bl += bell(p) * W * .02; break;
     case 'spin': m.r += (inc ? -(1 - q) : q) * 60; m.s *= 1 + bell(p) * .8; if (inc) m.a *= clamp(p * 3 - 1, 0, 1); break; case 'roll': if (!half) m.a = 0; m.r += inc ? (1 - outE(h)) * -180 : (1 - h) ** 2 * 180; m.s *= 1 + bell(p) * 1.2; m.bl += bell(p) * W * .02; break;
@@ -139,7 +139,7 @@ function drawMG(g, W, H, c, lt, boxes) { const t = TPL[c.tpl]; if (!t) return; c
 const mgSize = (c, W, H) => { const t = TPL[c.tpl], u = Math.min(W, H) / 1080; return t[4] === 'full' ? [W, H] : [t[4] * u, t[5] * u]; };
 const newFX = (fx, o = {}) => newClip('fx', Object.assign({ track: 'ov', fx, amt: 70, spd: 1, c1: { gold: '#ffd27a', lines: '#ffffff', bokeh: '#ffb870' }[fx] || '#ff7a2f', dur: 3 }, o));
 const LOOP = { none: 'بدون', float: 'طفو', pulse: 'نبض', swing: 'تأرجح', shake: 'رعشة', spin: 'دوران مستمر', drift: 'تكبير هادي' };
-function loopMod(m, c, lt, W, H) { const t = lt * (c.lps || 1); switch (c.lp) { case 'float': m.dy += Math.sin(t * 2.4) * H * .012; break; case 'pulse': m.s *= 1 + .05 * Math.sin(t * 6); break; case 'swing': m.r += Math.sin(t * 3) * 6; break; case 'shake': m.dx += (rnd(Math.floor(t * 24)) - .5) * W * .012; m.dy += (rnd(Math.floor(t * 24) + 9) - .5) * W * .012; break; case 'spin': m.r += t * 60; break; case 'drift': m.s *= 1 + t * .035; } }
+function loopMod(m, c, lt, W, H) { const t = lt * (c.lps || 1); switch (c.lp) { case 'float': m.dy += Math.sin(t * 2.4) * H * .012; break; case 'pulse': m.s *= 1 + .05 * Math.sin(t * 6); break; case 'swing': m.r += Math.sin(t * 3) * 6; break; case 'shake': m.dx += nz1(t * 13, 3) * W * .009; m.dy += nz1(t * 14.5, 8) * W * .009; break; case 'spin': m.r += t * 60; break; case 'drift': m.s *= 1 + t * .035; } }
 
 /* ---------- فلاتر ---------- */
 const LOOKS = { 'أصلي': ['', {}],

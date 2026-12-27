@@ -93,23 +93,43 @@ async function makeThumbs(m, cb) {
 const thumbAt = (m, t) => { let b = m.thumbs[0]; for (const x of m.thumbs) if (x.t <= t + .01) b = x; else break; return b?.c; };
 
 /* ---------- ألوان بكرت الشاشة ---------- */
+let fxOff = false; /* لمقارنة الأصل */
 const FX = (() => {
   let cv, gl, pr, U = {}, tex, lt, lutId = null;
-  const keys = ['br', 'co', 'sa', 'te', 'ti', 'hi', 'sh', 'fa', 'vi', 'gr', 'sp', 'st'];
+  const keys = ['br', 'co', 'sa', 'te', 'ti', 'hi', 'sh', 'fa', 'vi', 'gr', 'sp', 'st', 'cl', 'gw', 'ha', 'dh', 'sk'], EXU = ['lg', 'wl', 'wg', 'wn', 'wo', 'wq', 'cu', 'cq', 'hs', 'hq']; let ct, cuId = null;
   const VS = `#version 300 es
 in vec2 p;out vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}`;
   const FS = `#version 300 es
 precision highp float;precision highp sampler3D;in vec2 uv;out vec4 o;uniform sampler2D t;uniform sampler3D l;uniform vec2 px;
-uniform float st,br,co,sa,te,ti,hi,sh,fa,vi,gr,sp,lm,ls,tm;uniform vec4 ck;uniform vec2 cs;
+uniform float st,br,co,sa,te,ti,hi,sh,fa,vi,gr,sp,lm,ls,tm,cl,gw,ha,dh,sk;uniform vec4 ck;uniform vec2 cs;
+uniform int lg,wq,cq,hq;uniform vec3 wl,wg,wn,wo,hs[8];uniform sampler2D cu;
 float L(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec2 C(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b);}
-void main(){vec4 s=texture(t,uv);vec3 c=s.rgb;float a=s.a;
+vec3 LG(vec3 x){vec3 l;
+if(lg==1)l=mix((x*1023.-95.)*.01125/(171.2103-95.),pow(vec3(10.),(x*1023.-420.)/261.5)*.19-.01,step(171.2103/1023.,x));
+else if(lg==2)l=mix((x-.125)/5.6,pow(vec3(10.),(x-.598206)/.241514)-.00873,step(.181,x));
+else if(lg==3)l=mix((x-.12512219)/1.9754798,(pow(vec3(10.),(x-.12240537)/.36726845)-1.)/14.98325,step(.15277891,x));
+else l=mix((x-.0929)/6.025,(pow(vec3(10.),3.89616*x-2.27752)-.0108)/.9892,step(.14,x));
+l=mat3(1.6269,-.1785,-.0444,-.5401,1.4179,-.1960,-.0868,-.2394,1.2404)*max(l,0.);l=max(l,0.)*.62;return l/(l+.155)*1.019;}
+vec3 H1(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);return vec3(abs(q.z+(q.w-q.y)/(6.*d+1e-6)),d/(q.x+1e-6),q.x);}
+vec3 H2(vec3 c){vec3 p=abs(fract(c.xxx+vec3(1.,2./3.,1./3.))*6.-3.);return c.z*mix(vec3(1.),clamp(p-1.,0.,1.),c.y);}
+vec3 HS(vec3 c){float C8[8]=float[8](0.,30.,60.,120.,180.,220.,275.,320.);vec3 h=H1(c);float d=h.x*360.;vec3 k=vec3(0.);for(int i=0;i<8;i++){float A=C8[i],B=i<7?C8[i+1]:360.;if(d>=A&&d<B){float f=smoothstep(0.,1.,(d-A)/(B-A));k=mix(hs[i],hs[(i+1)%8],f);}}
+float w=smoothstep(.04,.25,h.y);h.x=fract(h.x+k.x*w*.11+1.);h.y=clamp(h.y*(1.+k.y*w*(k.y>0.?1.2:1.)),0.,1.);vec3 o=H2(h);return o*(1.+k.z*w*h.y*.8);}
+void main(){vec4 s=texture(t,uv);vec3 c=s.rgb;float a=s.a;if(lg>0)c=LG(c);
+if(sk>0.){vec3 b=textureLod(t,uv,2.2).rgb*.6+textureLod(t,uv,3.).rgb*.4;vec2 q=C(c);float w=(1.-smoothstep(.04,.13,distance(q,vec2(-.075,.085))))*(1.-smoothstep(.03,.12,abs(L(c)-L(b))));c=mix(c,b+(c-b)*.25,w*sk);}
 if(ck.a>.5){float d=distance(C(c),C(ck.rgb));a*=smoothstep(cs.x,cs.x+cs.y+.001,d);
  if(ck.g>ck.r&&ck.g>ck.b)c.g=min(c.g,max(c.r,c.b)*1.05);else if(ck.b>ck.r)c.b=min(c.b,max(c.r,c.g)*1.05);}
 if(sp>0.){vec3 n=texture(t,uv+vec2(px.x,0)).rgb+texture(t,uv-vec2(px.x,0)).rgb+texture(t,uv+vec2(0,px.y)).rgb+texture(t,uv-vec2(0,px.y)).rgb;c+=(c*4.-n)*sp*.6;}
+if(cl!=0.){float b=L(textureLod(t,uv,5.).rgb)*.6+L(textureLod(t,uv,4.).rgb)*.4;c+=(L(s.rgb)-b)*cl*.75;}
+if(dh!=0.){float v=min(min(textureLod(t,uv,6.).r,textureLod(t,uv,6.).g),textureLod(t,uv,6.).b)*.55*dh;c=(c-v)/max(.3,1.-v);}
+if(wq>0){c=c*wn+wo;c=c+wl*(1.-c);c=pow(max(c,0.),1./wg);}
 c*=1.+br*.7;c=(c-.5)*(1.+co*.8)+.5;float y=L(c);
 c+=sh*.3*(1.-smoothstep(0.,.55,y))*max(y+.15,.15)*2.;c+=hi*.3*smoothstep(.45,1.,y);
 c.r+=te*.12;c.b-=te*.12;c.g-=ti*.1;c=mix(vec3(L(c)),c,1.+sa);c+=mix(vec3(-.07,.02,.09),vec3(.1,.02,-.09),smoothstep(.15,.8,y))*st;c=mix(c,c*.78+.15,fa);c=clamp(c,0.,1.);
+if(cq>0)c=vec3(texture(cu,vec2(c.r*.99609+.00195,.5)).r,texture(cu,vec2(c.g*.99609+.00195,.5)).g,texture(cu,vec2(c.b*.99609+.00195,.5)).b);
+if(hq>0)c=clamp(HS(c),0.,1.);
+if(gw>0.){vec3 b=vec3(0.);for(int i=3;i<8;i++)b+=max(textureLod(t,uv,float(i)).rgb-.52,0.);c=1.-(1.-c)*(1.-clamp(b*gw*.42,0.,1.));}
+if(ha>0.){float b=max(L(textureLod(t,uv,4.).rgb)-.55,0.)+max(L(textureLod(t,uv,5.5).rgb)-.5,0.);c+=vec3(1.,.28,.08)*b*ha*.6*(1.-L(c)*.6);}
 if(lm>0.)c=mix(c,texture(l,c*(ls-1.)/ls+.5/ls).rgb,lm);
 c*=1.-vi*smoothstep(.3,.8,distance(uv,vec2(.5)));
 if(gr>0.)c+=(fract(sin(dot(floor(uv/px)+tm*7.,vec2(12.9898,78.233)))*43758.5453)-.5)*gr*.3;
@@ -121,28 +141,41 @@ c=clamp(c,0.,1.);o=vec4(c*a,a);}`;
     gl.linkProgram(pr); gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    for (const k of [...keys, 't', 'l', 'px', 'lm', 'ls', 'tm', 'ck', 'cs']) U[k] = gl.getUniformLocation(pr, k);
+    for (const k of [...keys, ...EXU, 't', 'l', 'px', 'lm', 'ls', 'tm', 'ck', 'cs']) U[k] = gl.getUniformLocation(pr, k);
     tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.activeTexture(gl.TEXTURE1); lt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, lt);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 1, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0]));
-    gl.uniform1i(U.t, 0); gl.uniform1i(U.l, 1); return true;
+    gl.activeTexture(gl.TEXTURE2); ct = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ct); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.uniform1i(U.t, 0); gl.uniform1i(U.l, 1); gl.uniform1i(U.cu, 2); return true;
   }
-  const need = a => a && (keys.some(k => a[k]) || a.ck || (a.lut && luts.has(a.lut)));
+  const LGS = { slog3: 1, vlog: 2, clog3: 3, dlog: 4 }, need = a => a && !fxOff && (keys.some(k => a[k]) || a.ck || a.lg && LGS[a.lg] || a.wh || a.cv || a.hs || (a.lut && luts.has(a.lut)));
   return { need, apply(src, w, h, a, tm) {
     if (!need(a)) return src; if (!gl && !init()) return src;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch { return src; }
+    const mip = a.cl || a.gw || a.ha || a.dh || a.sk; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     for (const k of keys) gl.uniform1f(U[k], (a[k] || 0) / 100);
+    gl.uniform1i(U.lg, LGS[a.lg] || 0); gl.uniform1i(U.wq, a.wh ? 1 : 0); gl.uniform1i(U.cq, a.cv ? 1 : 0); gl.uniform1i(U.hq, a.hs ? 1 : 0);
+    if (a.wh) { const v = (k, z, f) => { const q = a.wh[k] || [0, 0, 0, 0]; return [0, 1, 2].map(i => f(q[i] * z + q[3])); }; gl.uniform3fv(U.wl, v('l', .55, x => x * .3)); gl.uniform3fv(U.wg, v('g', .55, x => Math.pow(2, x * 1.1))); gl.uniform3fv(U.wn, v('n', .55, x => Math.pow(2, x))); gl.uniform3fv(U.wo, v('o', .5, x => x * .25)); }
+    if (a.hs) gl.uniform3fv(U.hs, a.hs.flat().map(v => v / 100));
+    if (a.cv) { const id = JSON.stringify(a.cv); if (id !== cuId) { const m = curveLut(a.cv.m), R = curveLut(a.cv.r), G = curveLut(a.cv.g), B = curveLut(a.cv.b), d = new Uint8Array(1024); for (let i = 0; i < 256; i++) { const q = f => Math.round(clamp(m(f(i / 255)), 0, 1) * 255); d[i * 4] = q(R); d[i * 4 + 1] = q(G); d[i * 4 + 2] = q(B); d[i * 4 + 3] = 255; } gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ct); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); cuId = id; } }
     const L = a.lut && luts.get(a.lut); gl.uniform1f(U.lm, L ? (a.lm ?? 100) / 100 : 0); gl.uniform1f(U.ls, L ? L.n : 2);
     if (L && lutId !== a.lut) { gl.activeTexture(gl.TEXTURE1); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, L.n, L.n, L.n, 0, gl.RGB, gl.UNSIGNED_BYTE, L.d); lutId = a.lut; }
     const c = a.ck ? hex(a.ck) : [0, 0, 0]; gl.uniform4f(U.ck, c[0], c[1], c[2], a.ck ? 1 : 0); gl.uniform2f(U.cs, (a.cs ?? 18) / 100, (a.cm ?? 8) / 100);
     gl.uniform2f(U.px, 1 / w, 1 / h); gl.uniform1f(U.tm, Math.floor(tm * 24) % 97); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
   } };
 })();
+/* منحنى ناعم يعدي على كل النقط من غير ما يتموج */
+function curveLut(p) {
+  if (!p || p.length < 2) return x => x; const n = p.length, h = [], d = [], m = [];
+  for (let i = 0; i < n - 1; i++) { h[i] = Math.max(1e-4, p[i + 1][0] - p[i][0]); d[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
+  m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / d[i - 1] + (h[i] + 2 * h[i - 1]) / d[i]);
+  return x => { if (x <= p[0][0]) return p[0][1]; if (x >= p[n - 1][0]) return p[n - 1][1]; let i = 0; while (p[i + 1][0] < x) i++; const t = (x - p[i][0]) / h[i], a = t * t, b = a * t; return (2 * b - 3 * a + 1) * p[i][1] + (b - 2 * a + t) * h[i] * m[i] + (3 * a - 2 * b) * p[i + 1][1] + (b - a) * h[i] * m[i + 1]; };
+}
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const rgba = (h, a) => { const c = hex(h); return `rgba(${c.map(v => Math.round(v * 255))},${a})`; };
 const luts = new Map();
@@ -155,25 +188,33 @@ function parseCube(txt) {
 /* ---------- حساب الحركة ---------- */
 const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, outE = p => 1 - Math.pow(1 - p, 3);
 const back = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+/* منحنى بيزيه حر، ونابض فيزيائي: بداية ونهاية زي الأجسام الحقيقية */
+const bez = (x1, y1, x2, y2) => p => { if (p <= 0) return 0; if (p >= 1) return 1; let a = 0, b = 1, t = p; for (let i = 0; i < 22; i++) { const u = 1 - t, x = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t; if (x < p) a = t; else b = t; t = (a + b) / 2; } const u = 1 - t; return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t; };
+const spring = (z, w) => { const d = w * Math.sqrt(1 - z * z), f = p => 1 - Math.exp(-z * w * p) * (Math.cos(d * p) + z * w / d * Math.sin(d * p)), e = f(1); return p => p <= 0 ? 0 : p >= 1 ? 1 : f(p) + (1 - e) * p; };
+const film = bez(.62, .02, .14, 1), softS = spring(.72, 11), popS = spring(.5, 13);
+const ezC = new Map(), ezf = k => { if (typeof k === 'string' && k[1] === ':') { if (!ezC.has(k)) ezC.set(k, bez(...k.slice(2).split(',').map(Number))); return ezC.get(k); } return EZ[k] || ease; };
 const KF = ['x', 'y', 's', 'r', 'o'];
 const KX = ['vol', 'blr', 'amt'], KA = [...KF, ...KX]; /* خصائص يحركها الكي فريم */
 const poseOf = (c, k) => ({ x: k.x, y: k.y, s: k.s, r: k.r, o: k.o, vol: k.vol ?? c.vol, blr: k.blr ?? c.blr ?? 0, amt: k.amt ?? c.amt ?? 0 });
 function pose(c, lt) {
   const k = c.kf; if (!k.length) return poseOf(c, c);
   if (lt <= k[0].t) return poseOf(c, k[0]); const z = k[k.length - 1]; if (lt >= z.t) return poseOf(c, z);
-  let i = 0; while (k[i + 1].t < lt) i++; const A = k[i], a = poseOf(c, A), b = poseOf(c, k[i + 1]), q = (lt - A.t) / (k[i + 1].t - A.t), p = A.ez === 'hold' ? 0 : A.ez ? (EZ[A.ez] || ease)(q) : c.lin ? q : (EZ[c.ez] || ease)(q), o = {};
+  let i = 0; while (k[i + 1].t < lt) i++; const A = k[i], a = poseOf(c, A), b = poseOf(c, k[i + 1]), q = (lt - A.t) / (k[i + 1].t - A.t), dt = k[i + 1].t - A.t, sm = c.sm !== false && k.length > 2 && !c.lin && !c.ez && (!A.ez || A.ez === 'ease'), o = {};
+  if (sm) { /* الحركة تعدي على النقط من غير ما تقف */ const Z = k[i - 1] && poseOf(c, k[i - 1]), N = k[i + 2] && poseOf(c, k[i + 2]), q2 = q * q, q3 = q2 * q, tn = (u, v, w, d1, d2) => { const a = (v - u) / d1, b = (w - v) / d2; return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
+    for (const f of KA) { const d = b[f] - a[f], m0 = Z ? tn(Z[f], a[f], b[f], A.t - k[i - 1].t || 1e-3, dt) * dt : 0, m1 = N ? tn(a[f], b[f], N[f], dt, k[i + 2].t - k[i + 1].t || 1e-3) * dt : 0; o[f] = a[f] + d * (3 * q2 - 2 * q3) + m0 * (q3 - 2 * q2 + q) + m1 * (q3 - q2); } return o; }
+  const p = A.ez === 'hold' ? 0 : A.ez ? ezf(A.ez)(q) : c.lin ? q : ezf(c.ez)(q);
   for (const f of KA) o[f] = a[f] + (b[f] - a[f]) * p; return o;
 }
 const M0 = () => ({ a: 1, dx: 0, dy: 0, s: 1, r: 0, bl: 0, sx: 1, sy: 1, clip: null });
 function animMod(m, type, p, W, H) { /* p من 0 (مخفي) إلى 1 (ظاهر) */
-  const q = outE(p);
+  const q = softS(p);
   if (type === 'fade') m.a *= p; else if (type === 'up') { m.dy += (1 - q) * H * .18; m.a *= p; } else if (type === 'down') { m.dy -= (1 - q) * H * .18; m.a *= p; }
   else if (type === 'left') { m.dx += (1 - q) * W; } else if (type === 'right') { m.dx -= (1 - q) * W; }
-  else if (type === 'pop') { m.s *= Math.max(.01, back(p)); m.a *= Math.min(1, p * 3); } else if (type === 'zoom') { m.s *= 1 + (1 - q) * .6; m.a *= p; }
+  else if (type === 'pop') { m.s *= Math.max(.01, popS(p)); m.a *= Math.min(1, p * 4); } else if (type === 'zoom') { m.s *= 1 + (1 - q) * .6; m.a *= p; }
   else if (type === 'blur') { m.bl += (1 - q) * W * .04; m.a *= p; } else if (type === 'spin') { m.r += (1 - q) * -90; m.s *= .3 + .7 * q; m.a *= p; }
 }
 let transMod = function (m, type, p, inc, W, H) {
-  const q = ease(p), d = inc ? 1 - q : -q;
+  const q = film(p), d = inc ? 1 - q : -q;
   if (type === 'fade') { if (inc) m.a *= p; } else if (type === 'slideL') m.dx += d * W; else if (type === 'slideR') m.dx -= d * W; else if (type === 'slideU') m.dy += d * H;
   else if (type === 'whip') { m.dx += d * W; m.bl += Math.sin(p * Math.PI) * W * .035; }
   else if (type === 'zoom') { if (inc) { m.s *= 1.5 - .5 * q; m.a *= p; } else m.s *= 1 + .5 * q; m.bl += Math.sin(p * Math.PI) * W * .008; }
@@ -203,26 +244,56 @@ function render(g, W, H, t, frame, boxes) {
     const T = P.tracks[i]; if (T.kind === 'audio' || T.hide) continue;
     const list = P.clips.filter(c => c.track === T.id).sort((a, b) => a.start - b.start), on = list.filter(c => activeAt(c, t));
     for (const c of on) {
-      const m = M0(), lt = t - c.start; let post = null;
-      if (T.kind === 'main') { const k = list.indexOf(c), nx = list[k + 1];
-        if (k > 0 && c.tr.t !== 'none' && c.ov && lt < c.ov) { transMod(m, c.tr.t, lt / c.ov, true, W, H); post = [c.tr.t, lt / c.ov]; }
-        if (nx && nx.tr.t !== 'none' && nx.ov && t >= nx.start) transMod(m, nx.tr.t, (t - nx.start) / nx.ov, false, W, H); }
-      if (c.lp && c.lp !== 'none') loopMod(m, c, lt, W, H);
-      if (c.an.i !== 'none' && lt < c.an.d) animMod(m, c.an.i, lt / c.an.d, W, H);
-      if (c.an.o !== 'none' && c.dur - lt < c.an.d) animMod(m, c.an.o, (c.dur - lt) / c.an.d, W, H);
-      if (m.a > 0) drawClip(g, W, H, c, t, m, frame, boxes);
+      const [m, post] = modsAt(c, t, T, list, W, H); if (m.a <= 0) { if (post) transPost(g, W, H, post[0], post[1], t); continue; }
+      const n = MBL.n(c, t, T, list, W, H); if (n > 1) blurLayer(g, W, H, c, t, T, list, frame, boxes, n); else drawClip(g, W, H, c, t, m, frame, boxes);
       if (post) transPost(g, W, H, post[0], post[1], t);
     }
   }
 }
-function drawClip(g, W, H, c, t, m, frame, boxes) {
-  const lt = t - c.start, k = pose(c, lt), s = k.s * m.s;
+function modsAt(c, t, T, list, W, H) {
+  const m = M0(), lt = t - c.start; let post = null;
+  if (T.kind === 'main') { const k = list.indexOf(c), nx = list[k + 1];
+    if (k > 0 && c.tr.t !== 'none' && c.ov && lt < c.ov) { transMod(m, c.tr.t, lt / c.ov, true, W, H); post = [c.tr.t, lt / c.ov]; }
+    if (nx && nx.tr.t !== 'none' && nx.ov && t >= nx.start) transMod(m, nx.tr.t, (t - nx.start) / nx.ov, false, W, H); }
+  if (c.lp && c.lp !== 'none') loopMod(m, c, lt, W, H);
+  if (c.an.i !== 'none' && lt < c.an.d) animMod(m, c.an.i, lt / c.an.d, W, H);
+  if (c.an.o !== 'none' && c.dur - lt < c.an.d) animMod(m, c.an.o, (c.dur - lt) / c.an.d, W, H);
+  if (c.cam && c.cam !== 'none') camMod(m, c, t, W, H);
+  return [m, post];
+}
+/* كاميرا حقيقية: ضوضاء ناعمة بدل القفزات العشوائية */
+const nz1 = (x, s) => { const i = Math.floor(x), f = x - i, h = n => { const v = Math.sin((n + s * 57.31) * 127.1) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }, u = f * f * f * (f * (f * 6 - 15) + 10); return h(i) + (h(i + 1) - h(i)) * u; }, fbm = (x, s) => nz1(x, s) * .62 + nz1(x * 2.1, s + 9) * .27 + nz1(x * 4.3, s + 21) * .11;
+const CAMS = { none: 'بدون', calm: 'مصور بإيده', walk: 'مصور بيمشي', drive: 'من جوه سيارة', orbit: 'طفو حوالين المنتج', quake: 'اهتزاز قوي' };
+function camMod(m, c, t, W, H) {
+  const a = (c.camA ?? 50) / 50, S = Math.min(W, H), z = c.id.charCodeAt(0) + c.id.charCodeAt(2); let x = 0, y = 0, r = 0, s = 0;
+  if (c.cam === 'calm') { x = fbm(t * .55, z) * .014; y = fbm(t * .5, z + 3) * .012; r = fbm(t * .4, z + 7) * .7; s = .03; }
+  else if (c.cam === 'walk') { const q = t * 1.75 * Math.PI; y = Math.abs(Math.sin(q)) * -.014 + .007 + fbm(t * .8, z) * .008; x = Math.sin(q / 1) * .009 + fbm(t * .6, z + 3) * .01; r = Math.sin(q) * .45 + fbm(t * .6, z + 7) * .5; s = .045; }
+  else if (c.cam === 'drive') { x = fbm(t * 1.3, z) * .006 + nz1(t * 14, z) * .0022; y = fbm(t * 2.1, z + 3) * .008 + nz1(t * 17, z + 5) * .0034; r = fbm(t * .9, z + 7) * .3; s = .025; }
+  else if (c.cam === 'orbit') { x = Math.sin(t * .7 + z) * .022; y = Math.sin(t * .47 + z) * .012; r = Math.sin(t * .37) * .9; s = .06 + .02 * Math.sin(t * .31); }
+  else { const d = Math.exp(-((t - c.start) % 1.6) * 1.6); x = nz1(t * 19, z) * .03 * d; y = nz1(t * 21, z + 3) * .035 * d; r = nz1(t * 17, z + 7) * 2 * d; s = .08; }
+  m.dx += x * S * a; m.dy += y * S * a; m.r += r * a; m.s *= 1 + s * a;
+}
+/* ضباب الحركة: كل طبقة بتتحرك تترسم كذا مرة على مدة فتح الغالق، زي الكاميرا */
+const MBL = { max: 8, off: false, sh: () => MBL.off ? 0 : (P.mbl ?? 50) / 100 / 30,
+  st(c, t, T, list, W, H) { const [m] = modsAt(c, t, T, list, W, H), k = pose(c, t - c.start); return [k.x * W + m.dx, k.y * H + m.dy, k.s * m.s, k.r + m.r]; },
+  n(c, t, T, list, W, H) { const h = this.sh(); if (h <= 0 || c.kind === 'fx' || c.kind === 'blur' || !(c.kf.length > 1 || c.an.i !== 'none' || c.an.o !== 'none' || c.lp && c.lp !== 'none' || c.cam && c.cam !== 'none' || T.kind === 'main')) return 1;
+    const lo = c.start, hi = c.start + c.dur - 1e-4, A = this.st(c, clamp(t - h / 2, lo, hi), T, list, W, H), B = this.st(c, clamp(t + h / 2, lo, hi), T, list, W, H), R = Math.max(W, H) * .45 * Math.max(A[2], .05), d = Math.hypot(B[0] - A[0], B[1] - A[1]) + Math.abs(B[2] - A[2]) * Math.max(W, H) * .5 + Math.abs(B[3] - A[3]) * Math.PI / 180 * R; return d < Math.min(W, H) / 260 ? 1 : clamp(Math.ceil(d / (Math.min(W, H) / 130)) + 1, 3, this.max); } };
+let mbA, mbB;
+function blurLayer(g, W, H, c, t, T, list, frame, boxes, n) {
+  for (const z of [0, 1]) { const q = z ? mbB ??= mk(1, 1) : mbA ??= mk(1, 1); if (q.width !== W || q.height !== H) { q.width = W; q.height = H; } } const a = mbA.getContext('2d'), b = mbB.getContext('2d'), h = MBL.sh(), lo = c.start, hi = c.start + c.dur - 1e-4, cache = {}, cc = c.bm && c.bm !== 'source-over' ? { ...c, bm: 'source-over' } : c;
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, W, H);
+  for (let j = 0; j < n; j++) { const tt = clamp(t + h * ((j + .5) / n - .5), lo, hi), [m] = modsAt(c, tt, T, list, W, H); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; a.filter = 'none'; a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, W, H); if (m.a > 0) drawClip(a, W, H, cc, t, m, frame, j === n >> 1 ? boxes : null, cache, tt);
+    const w = 1 / (j + 1); if (j) { b.globalCompositeOperation = 'destination-out'; b.globalAlpha = w; b.fillRect(0, 0, W, H); } b.globalCompositeOperation = 'lighter'; b.globalAlpha = w; b.drawImage(mbA, 0, 0); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (cc !== c) g.globalCompositeOperation = c.bm; g.drawImage(mbB, 0, 0); g.restore();
+}
+function drawClip(g, W, H, c, t, m, frame, boxes, cache, tk = t) {
+  const lt = tk - c.start, k = pose(c, lt), s = k.s * m.s;
   if (c.kind === 'blur') return drawBlur(g, W, H, c, t, k, boxes); if (c.kind === 'fx') return drawFx(g, W, H, c.kf.length ? { ...c, amt: k.amt } : c, lt, t, k.o * m.a); if (k.blr > .5) m.bl += k.blr / 100 * W * .06;
   g.save(); if (m.clip) { g.beginPath(); m.clip(g); g.clip(); }
   const cx = (c.cell ? W * (c.cell[0] + c.cell[2] / 2) : W / 2) + k.x * W + m.dx, cy = (c.cell ? H * (c.cell[1] + c.cell[3] / 2) : H / 2) + k.y * H + m.dy, al = clamp(k.o * m.a, 0, 1);
   if (c.kind === 'text') { g.globalAlpha = al; drawText(g, W, H, c, lt, cx, cy, s, k.r + m.r, m.bl, boxes); g.restore(); return; }
   let w = W, h = H, src = null; const pic = c.kind === 'video' || c.kind === 'image', L = c.cell, CW = L ? W * L[2] : W, CH = L ? H * L[3] : H;
-  if (pic) { const f = frame(c, t, 0); if (!f) { g.restore(); return; } w = f.w; h = f.h; src = f.src; if (c.rm) src = CUT.apply(src, f.pw || w, f.ph || h, c); src = FX.apply(src, f.pw || w, f.ph || h, c.adj, t); }
+  if (pic) { if (cache?.src) ({ src, w, h } = cache); else { const f = frame(c, t, 0); if (!f) { g.restore(); return; } w = f.w; h = f.h; src = f.src; if (c.rm) src = CUT.apply(src, f.pw || w, f.ph || h, c); src = FX.apply(src, f.pw || w, f.ph || h, c.adj, t); if (cache) Object.assign(cache, { src, w, h }); } }
   if (c.kind === 'mg') [w, h] = mgSize(c, W, H);
   const cr = pic && c.cr ? c.cr.map(v => v / 100) : [0, 0, 0, 0], qx = Math.max(.02, 1 - cr[0] - cr[1]), qy = Math.max(.02, 1 - cr[2] - cr[3]); w *= qx; h *= qy;
   const SW = src ? src.videoWidth || src.naturalWidth || src.width : 0, SH = src ? src.videoHeight || src.naturalHeight || src.height : 0, sx = SW * cr[0], sy = SH * cr[2], sw = SW * qx, sh = SH * qy;
@@ -237,12 +308,15 @@ function drawClip(g, W, H, c, t, m, frame, boxes) {
   if (src && c.brw && !c.rm) { const e = c.brw * Math.min(W, H) / 1080 / s; g.save(); g.lineWidth = e * 2; g.lineJoin = 'round'; g.strokeStyle = c.brc || '#ffffff'; if (c.mk && c.mk !== 'none') maskPath(g, c.mk, dw, dh, (c.mks ?? 90) / 100); else { g.beginPath(); g.roundRect(-dw / 2, -dh / 2, dw, dh, Math.min(dw, dh) / 2 * (c.rad || 0) / 100); } g.stroke(); g.restore(); g.shadowColor = 'transparent'; }
   if (c.rad) { g.beginPath(); g.roundRect(-dw / 2, -dh / 2, dw, dh, Math.min(dw, dh) / 2 * c.rad / 100); g.clip(); }
   if (c.flip) g.scale(-1, 1);
+  if (src && c.stb) { const q = stabAt(c, t); g.beginPath(); g.rect(-dw / 2, -dh / 2, dw, dh); g.clip(); g.scale(q[3], q[3]); g.translate(q[0] * dw, q[1] * dh); g.rotate(q[2]); }
   if (src) { if (c.mk && c.mk !== 'none') maskSoft(g, src, sx, sy, sw, sh, dw, dh, c, s); else g.drawImage(src, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh); }
   else if (c.kind === 'solid') { if (c.c2) { const q = g.createLinearGradient(0, -H / 2, 0, H / 2); q.addColorStop(0, c.c1); q.addColorStop(1, c.c2); g.fillStyle = q; } else g.fillStyle = c.c1; g.fillRect(-W / 2, -H / 2, W, H); }
   else if (c.kind === 'mg') drawMG(g, W, H, c, lt);
   else if (c.kind === 'ba') drawBA(g, W, H, c, t, lt, frame);
   g.restore(); boxes?.push({ id: c.id, cx, cy, w: dw * s, h: dh * s, r: k.r });
 }
+/* تثبيت الفيديو: التصحيح محفوظ مع المقطع بوقت المصدر */
+function stabAt(c, t) { const b = c.stb, n = b.x.length, f = clamp((srcTime(c, t) - b.t0) / b.dt, 0, n - 1), i = Math.min(n - 2, Math.floor(f)), q = f - i, l = a => n < 2 ? a[0] || 0 : a[i] + (a[i + 1] - a[i]) * q; return [l(b.x), l(b.y), l(b.r), b.z]; }
 function drawBA(g, W, H, c, t, lt, frame) {
   const p = lt / c.dur, v = c.mode === 'vert', L = v ? H : W; let q;
   if (c.mv === 'fix') q = c.pos / 100; else if (c.mv === 'once') q = ease(clamp((p - .2) / .55, 0, 1)); else q = p < .15 ? .5 : p < .45 ? .5 - .42 * ease((p - .15) / .3) : p < .8 ? .08 + .84 * ease((p - .45) / .35) : .92 - .42 * ease((p - .8) / .2);
@@ -360,13 +434,17 @@ function lanes(make) {
   for (const c of [...main, ...rest]) { let t = c.track === 'main' ? all || au.find(t => free(t, c, [])) : au.find(t => free(t, c, l)); if (!t && make) { t = make(); au.push(t); } o.set(c.id, (t || au[0])?.id); }
   return o;
 }
-const isMuted = (c, L) => !!(P.tracks.find(t => t.id === c.track)?.mute || L?.has(c.id) && P.tracks.find(t => t.id === L.get(c.id))?.mute);
+const isMuted = (c, L) => { if (P.tracks.some(t => t.solo)) { const on = id => P.tracks.find(t => t.id === id)?.solo; if (!on(c.track) && !(L?.has(c.id) && on(L.get(c.id)))) return true; } return isMuted0(c, L); };
+const isMuted0 = (c, L) => !!(P.tracks.find(t => t.id === c.track)?.mute || L?.has(c.id) && P.tracks.find(t => t.id === L.get(c.id))?.mute);
 const hasAudio = c => (c.kind === 'video' || c.kind === 'audio') && media.get(c.media)?.audio;
 function speechMap(skip) { const o = [], L = lanes(); for (const c of P.clips) { if (c.id === skip || c.duck || !hasAudio(c) || c.vol < .05 || isMuted(c, L)) continue;
     for (const [a, b] of loudSegs(media.get(c.media), 55, .5, .1, c.in, c.in + c.dur * c.speed)) o.push([c.start + (a - c.in) / c.speed, c.start + (b - c.in) / c.speed]); }
   o.sort((a, b) => a[0] - b[0]); const r = []; for (const s of o) { const z = r[r.length - 1]; if (z && s[0] - z[1] < .7) z[1] = Math.max(z[1], s[1]); else r.push([...s]); } return r; }
+let MIX = null; /* عقد الصوت الشغالة دلوقتي للميكسر */
+const EQF = [['lowshelf', 90], ['peaking', 260], ['peaking', 1000], ['peaking', 3600], ['highshelf', 9500]];
+function toneChain(ac, c, src, out) { let p = src; if (c.eq?.some(v => v)) c.eq.forEach((v, i) => { if (!v) return; const b = ac.createBiquadFilter(); b.type = EQF[i][0]; b.frequency.value = EQF[i][1]; b.Q.value = .9; b.gain.value = v; p.connect(b); p = b; }); if (c.cmp) { const d = ac.createDynamicsCompressor(), g = ac.createGain(), k = c.cmp / 100; d.threshold.value = -8 - k * 26; d.ratio.value = 1.5 + k * 5; d.knee.value = 14; d.attack.value = .006; d.release.value = .18; g.gain.value = Math.pow(10, k * 6 / 20); p.connect(d); d.connect(g); p = g; } p.connect(out); }
 function schedule(ac, dest, from, at) {
-  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = .002; lim.release.value = .1; lim.connect(dest); const nodes = [], mains = mainClips(), L = lanes();
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = .002; lim.release.value = .1; lim.connect(dest); const live = !(window.OfflineAudioContext && ac instanceof OfflineAudioContext), mast = ac.createGain(); mast.gain.value = P.mg ?? 1; mast.connect(lim); const buses = new Map(), bus = id => { if (!buses.has(id)) { const t = P.tracks.find(t => t.id === id) || {}, g = ac.createGain(), p = ac.createStereoPanner(); g.gain.value = t.g ?? 1; p.pan.value = t.pn || 0; g.connect(p); p.connect(mast); const o = { g, p }; if (live) { o.an = ac.createAnalyser(); o.an.fftSize = 512; p.connect(o.an); } buses.set(id, o); } return buses.get(id).g; }; if (live) MIX = { buses, mast }; const nodes = [], mains = mainClips(), L = lanes();
   for (const c of P.clips) try {
     if (!hasAudio(c) || c.vol <= 0 && !c.kf.some(k => k.vol > 0) || isMuted(c, L)) continue; const end = c.start + c.dur; if (end <= from + .01) continue;
     const m = media.get(c.media), s = Math.max(from, c.start); if (c.in >= m.audio.duration - .005) continue; const n = ac.createBufferSource(), g = ac.createGain();
@@ -378,7 +456,7 @@ function schedule(ac, dest, from, at) {
     const kv = c.kf.length && c.kf.some(k => k.vol !== undefined), V = t => Math.max(0, (kv ? pose(c, t - c.start).vol : c.vol) * clamp((t - c.start) / fi, 0, 1) * clamp((end - t) / fo, 0, 1) * D(t));
     const ts = [s, c.start + fi, end - fo, end, ...(kv ? c.kf.flatMap((k, i) => { const n = c.kf[i + 1]; return n ? [0, .001 / (n.t - k.t + .001), .2, .4, .6, .8].map(q => c.start + k.t + (n.t - k.t) * q) : [c.start + k.t]; }) : []), ...sp.flatMap(([a, b]) => [a - .25, a, b, b + .4])].filter(t => t >= s && t <= end).sort((a, b) => a - b);
     g.gain.setValueAtTime(V(s), at + s - from); for (const t of ts) if (t > s) g.gain.linearRampToValueAtTime(V(t), at + t - from);
-    const vi = ac.createGain(); n.connect(vi); voxChain(ac, c, vi, g, at + s - from, end - s); g.connect(lim); nodes.push(n);
+    const vi = ac.createGain(); n.connect(vi); voxChain(ac, c, vi, g, at + s - from, end - s); toneChain(ac, c, g, bus(L.get(c.id) || c.track)); nodes.push(n);
   } catch (e) { console.warn('clip audio', e); }
   return () => { for (const n of nodes) try { n.stop(); } catch { } lim.disconnect(); };
 }
@@ -401,7 +479,7 @@ const Player = {
         else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) > .012 && !v.seeking) v.currentTime = want; } } }
     for (const k of [...this.els.keys()]) if (!keep.has(k)) this.drop(k); },
   frame(c, t, i) { const m = media.get(Player.mid(c, i)); if (!m) return null; if (m.type === 'image') return { src: m.img, w: m.w, h: m.h };
-    const e = Player.els.get(Player.key(c, i)); if (e && e.v.readyState >= 2) { const z = Math.min(1, 1280 / Math.max(m.w, m.h)); return { src: e.v, w: m.w, h: m.h, pw: Math.round(m.w * z), ph: Math.round(m.h * z) }; }
+    const e = Player.els.get(Player.key(c, i)); if (e && e.v.readyState >= 2) { const z = Math.min(1, 1600 / Math.max(m.w, m.h)); return { src: e.v, w: m.w, h: m.h, pw: Math.round(m.w * z), ph: Math.round(m.h * z) }; }
     const th = thumbAt(m, srcTime(c, t)); return th ? { src: th, w: m.w, h: m.h, pw: th.width, ph: th.height } : null; },
 };
 
@@ -428,13 +506,14 @@ async function exportVideo({ w, h, fps, mbps, onp, stop, mb }) {
   const out = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() }), vs = new MB.CanvasSource(cv, { codec: vc, bitrate, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: fps });
   let as = null, ac = null; if (P.clips.some(hasAudio)) { await needAac(); ac = await MB.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 }); if (ac) { as = new MB.AudioBufferSource({ codec: ac, bitrate: 192000 }); out.addAudioTrack(as); } }
   await out.start(); const F = new Frames(Math.max(w, h));
+  const ob = MBL.max; MBL.max = 16; MBL.off = !!mb;
   try {
     const audio = as ? (async () => { const o = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000); schedule(o, o.destination, 0, 0); await as.add(await o.startRendering()); as.close(); })() : null; audio?.catch(() => { });
     let last = performance.now(), acc = null;
     for (let i = 0; i < n; i++) { if (stop()) throw new Error('ألغي'); const t = i / fps; await F.prep(t); { const q = .5 / fps, N = mb && !P.clips.some(c => [c.start, c.start + c.dur].some(x => x > t && x <= t + q)) ? 8 : 1;
         if (N === 1) render(g, w, h, t, F.get); else { acc ??= mk(w, h); const a = acc.getContext('2d', { alpha: false }); for (let j = 0; j < N; j++) { render(g, w, h, t + q * j / N, F.get); a.globalAlpha = 1 / (j + 1); a.drawImage(cv, 0, 0); } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.drawImage(acc, 0, 0); } } await vs.add(t, 1 / fps); if (performance.now() - last > 80) { onp(i / n); last = performance.now(); await new Promise(r => setTimeout(r)); } }
     vs.close(); await audio; await out.finalize(); onp(1); return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), vc, ac };
-  } catch (e) { try { await out.cancel(); } catch { } throw e; } finally { F.close(); }
+  } catch (e) { try { await out.cancel(); } catch { } throw e; } finally { F.close(); MBL.max = ob; MBL.off = false; }
 }
 
 /* ---------- تتبع التمويه ---------- */
@@ -463,4 +542,12 @@ function autoAdj(src, w, h) {
   for (let i = 0; i < d.length; i += 4) { const R = d[i], G = d[i + 1], B = d[i + 2], y = (.2126 * R + .7152 * G + .0722 * B) / 255; L.push(y); if (y > .15 && y < .9) { r += R; b += B; } s += (Math.max(R, G, B) - Math.min(R, G, B)) / 255; n++; }
   L.sort((a, b) => a - b); const q = p => L[Math.floor(p * (L.length - 1))], med = q(.5), sp = q(.97) - q(.03), v = (x, a, z) => Math.round(clamp(x, a, z));
   return { br: v((.46 - med) * 90, -20, 32), co: v((.82 - sp) * 70, -5, 35), sa: v((.24 - s / n) * 110, 0, 26), te: v((b - r) / Math.max(1, r + b) * 160, -18, 18), sh: q(.1) < .06 ? 18 : 6, sp: 18 };
+}
+
+/* قياس علو الصوت بمعيار المنصات (LUFS): فلتر K ثم متوسط الأجزاء المسموعة */
+function lufs(b, a = 0, z = b.duration) {
+  const sr = b.sampleRate, i0 = Math.floor(a * sr), i1 = Math.min(b.length, Math.ceil(z * sr)), hop = Math.floor(sr * .1), n = Math.floor((i1 - i0) / hop), E = new Float64Array(Math.max(0, n));
+  const f1 = 1681.974, G = 3.99984, Q = .70717, K = Math.tan(Math.PI * f1 / sr), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, .49966), a0 = 1 + K / Q + K * K, A = [(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0], K2 = Math.tan(Math.PI * 38.1355 / sr), q2 = .50033, d0 = 1 + K2 / q2 + K2 * K2, B = [1, -2, 1, 2 * (K2 * K2 - 1) / d0, (1 - K2 / q2 + K2 * K2) / d0];
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c), w = b.numberOfChannels === 1 ? 2 : 1; let x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, v1 = 0, v2 = 0; for (let k = 0; k < n; k++) { let e = 0; for (let i = i0 + k * hop, g = i + hop; i < g; i++) { const x = d[i], y = A[0] * x + A[1] * x1 + A[2] * x2 - A[3] * y1 - A[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; const v = B[0] * y + B[1] * u1 + B[2] * u2 - B[3] * v1 - B[4] * v2; u2 = u1; u1 = y; v2 = v1; v1 = v; e += v * v; } E[k] += e / hop * w; } }
+  const bl = []; for (let k = 0; k + 3 < n; k++) bl.push((E[k] + E[k + 1] + E[k + 2] + E[k + 3]) / 4); const L = e => -.691 + 10 * Math.log10(e + 1e-12), m = l => l.reduce((p, e) => p + e, 0) / l.length; let l = bl.filter(e => L(e) > -70); if (!l.length) return -Infinity; const th = L(m(l)) - 10; l = l.filter(e => L(e) > th); return L(m(l));
 }
