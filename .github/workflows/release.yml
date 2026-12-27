@@ -32,6 +32,8 @@ jobs:
           Write-Host $exe.FullName
           node build/smoke.js $exe.FullName $env:VER
           if ($LASTEXITCODE -ne 0) { throw 'smoke test failed' }
+          node build/mouse.js $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'mouse test failed' }
       - name: release
         env:
           GH_TOKEN: ${{ github.token }}
