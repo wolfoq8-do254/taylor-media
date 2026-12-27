@@ -36,7 +36,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$env:VER" "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup-$env:VER.exe.blockmap" "dist/latest.yml" --title "Taylor Media $env:VER" --notes "Taylor Media $env:VER" --latest
+          Copy-Item "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup.exe"
+          gh release create "v$env:VER" "dist/Taylor-Media-Setup.exe" "dist/Taylor-Media-Setup-$env:VER.exe" "dist/Taylor-Media-Setup-$env:VER.exe.blockmap" "dist/latest.yml" --title "Taylor Media $env:VER" --notes "Taylor Media $env:VER" --latest
           if ($LASTEXITCODE -ne 0) { throw 'release failed' }
   update:
     needs: build
@@ -51,7 +52,7 @@ jobs:
         run: |
           $prev = gh release list --limit 10 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne "v$env:VER" } | Select-Object -First 1
           if (-not $prev) { Write-Host 'first release'; exit 0 }
-          gh release download $prev --pattern '*.exe'
+          gh release download $prev --pattern 'Taylor-Media-Setup-*.exe'
           $p = Start-Process (Get-ChildItem *.exe | Select-Object -First 1).FullName -ArgumentList '/S','/currentuser' -PassThru
           if (-not $p.WaitForExit(300000)) { throw 'installer hung' }
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Taylor Media.exe' | Select-Object -First 1
